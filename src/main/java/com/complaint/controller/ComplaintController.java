@@ -30,6 +30,7 @@ import com.complaint.service.ComplaintAssignmentService;
 import com.complaint.util.ApiResponse;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
 
@@ -55,13 +56,21 @@ public class ComplaintController {
 
     @GetMapping({"", "/", "/all"})
     public ResponseEntity<ApiResponse<List<ComplaintResponse>>> getAll() {
-        return ResponseEntity.ok(ApiResponse.ok("All complaints fetched", complaintService.getAllComplaints()));
+
+        List<ComplaintResponse> complaints = complaintService.getAllComplaints();
+        System.out.println("Fetched complaints: " +  complaints.size());
+        return ResponseEntity.ok(ApiResponse.ok("All complaints fetched", complaints));
     }
 
     @PutMapping("/{complaintId}")
     public ResponseEntity<ApiResponse<ComplaintResponse>> update(
             @PathVariable Long complaintId,
-            @Valid @RequestBody ComplaintRequest request) {
+            @Valid @RequestBody ComplaintRequest request,
+            HttpServletRequest httpRequest) {
+        if (isComplainant(httpRequest)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.ok("Complainants cannot edit complaints", null));
+        }
         return ResponseEntity.ok(ApiResponse.ok("Complaint updated",
                 complaintService.updateComplaint(complaintId, request)));
     }
@@ -149,14 +158,32 @@ public class ComplaintController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<ComplaintResponse>> updateStatus(
             @PathVariable Long id,
-            @Valid @RequestBody ComplaintStatusRequest request
+            @Valid @RequestBody ComplaintStatusRequest request,
+            HttpServletRequest httpRequest
     ) {
+        if (isComplainant(httpRequest)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.ok("Complainants cannot change complaint status", null));
+        }
         return ResponseEntity.ok(ApiResponse.ok("Complaint status updated", complaintService.updateStatus(id, request)));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Void>> deleteComplaint(
+            @PathVariable Long id,
+            HttpServletRequest httpRequest
+    ) {
+        if (isComplainant(httpRequest)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.ok("Complainants cannot delete complaints", null));
+        }
         complaintService.deleteComplaint(id);
-        return ResponseEntity.ok(ApiResponse.ok("Complaint deleted", null));
+        return ResponseEntity.ok(ApiResponse.ok("Complaint deleted successfully", null));
+    }
+
+    
+
+    private boolean isComplainant(HttpServletRequest request) {
+        return "Complainant".equalsIgnoreCase(request.getHeader("X-Authenticated-Role"));
     }
 }

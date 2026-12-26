@@ -7,6 +7,7 @@ import com.complaint.dto.ComplaintStatusRequest;
 import com.complaint.entity.Complaint;
 import com.complaint.entity.ComplaintAssignment;
 import com.complaint.entity.ComplaintCategory;
+import com.complaint.enums.ComplaintCategoryType;
 import com.complaint.enums.ComplaintPriority;
 import com.complaint.enums.ComplaintStatus;
 import com.complaint.repository.ComplaintCategoryRepository;
@@ -17,6 +18,7 @@ import com.complaint.service.ComplaintService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.annotation.PostConstruct;
 
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -32,6 +34,48 @@ public class ComplaintServiceImpl implements ComplaintService {
     private final ComplaintCategoryRepository categoryRepository;
     private final ComplaintClassificationService classificationService;
     private final ComplaintHistoryService historyService;
+
+    @PostConstruct
+    void seedDefaultCategories() {
+        saveCategoryIfMissing("Road and Infrastructure", ComplaintCategoryType.INFRASTRUCTURE,
+                "Public Works Department", 72);
+        saveCategoryIfMissing("Sanitation and Garbage", ComplaintCategoryType.SANITATION,
+                "Municipal Sanitation Department", 48);
+        saveCategoryIfMissing("Water Supply", ComplaintCategoryType.WATER_SUPPLY,
+                "Water Supply Department", 48);
+        saveCategoryIfMissing("Electricity", ComplaintCategoryType.ELECTRICITY,
+                "Electricity Department", 24);
+        saveCategoryIfMissing("Law and Order", ComplaintCategoryType.LAW_AND_ORDER,
+                "Police Department", 24);
+        saveCategoryIfMissing("Healthcare", ComplaintCategoryType.HEALTHCARE,
+                "Health Department", 24);
+        saveCategoryIfMissing("Education", ComplaintCategoryType.EDUCATION,
+                "Education Department", 72);
+        saveCategoryIfMissing("Revenue and Land", ComplaintCategoryType.REVENUE_AND_LAND,
+                "Revenue Department", 72);
+        saveCategoryIfMissing("Social Welfare", ComplaintCategoryType.SOCIAL_WELFARE,
+                "Social Welfare Department", 72);
+        saveCategoryIfMissing("Other", ComplaintCategoryType.OTHER,
+                "General Administration", 72);
+    }
+
+    private void saveCategoryIfMissing(
+            String name,
+            ComplaintCategoryType type,
+            String departmentName,
+            int slaHours
+    ) {
+        if (categoryRepository.findByNameIgnoreCase(name).isPresent()) {
+            return;
+        }
+        categoryRepository.save(ComplaintCategory.builder()
+                .name(name)
+                .categoryType(type)
+                .departmentName(departmentName)
+                .slaHours(slaHours)
+                .active(true)
+                .build());
+    }
 
     @Override
     @Transactional
@@ -247,7 +291,9 @@ public class ComplaintServiceImpl implements ComplaintService {
         if (request.getTehsilOrBlock() != null) complaint.setTehsilOrBlock(request.getTehsilOrBlock());
         if (request.getLocationAddress() != null) complaint.setLocationAddress(request.getLocationAddress());
         if (request.getPriority() != null) complaint.setPriority(request.getPriority());
-        if (request.getCategoryId() != null) {
+        if (request.getCategoryId() == null) {
+            complaint.setCategory(null);
+        } else {
             ComplaintCategory category = categoryRepository.findById(request.getCategoryId())
                     .orElseThrow(() -> new NoSuchElementException("Category not found: " + request.getCategoryId()));
             complaint.setCategory(category);
